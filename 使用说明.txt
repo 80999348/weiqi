@@ -1,0 +1,87 @@
+﻿MicroGo —— 一个自带三种 AI 的围棋程序（MCTS · Pachi · KataGo）
+==============================================================
+
+【怎么用】
+双击 bin\GoDelphi.exe。你执黑，点棋盘落子，AI 自动应手。
+
+顶部按钮：新局 / 悔棋 / 让AI走 / 停一手 / 认输 / 形势图 / 执黑执白 / 存SGF / 读SGF
+右上角四个下拉框：强度（快 / 标准 / 强 / 30 秒 / 60 秒）、路数（9 / 13 / 19）、
+                  AI 类型、限时（不限 / 10 / 20 / 30 / 60 秒）
+
+【每手计时 + 读秒】
+「限时」下拉：每手从时限重新开始；一手用满时限还没落子，消耗一次读秒，
+再给一手的时间，一共 3 次读秒机会。3 次用完还超时，就超时判负。
+计时只算你这一方，AI 的思考时间由「强度」控制，不参与判负。
+
+【形势图】
+点「形势图」按钮：空地上用小 X 标出归属（黑 X = 黑空，白 X = 白空，
+有子的点不标），信息行同时给出目数估计。再点一次关闭。
+
+【三种 AI 的区别】
+AI: MCTS+RAVE        自带引擎，不依赖任何外部文件，棋力约 15~20 级（19 路更弱）
+AI: 外部引擎(Pachi)  调用 bin\pachi\pachi.exe，9 路约 7 段、19 路约 3 段，不显示胜率
+AI: KataGo(CPU)      调用 bin\pachi\katago_cpu.exe，棋力最强且带胜率 —— 推荐
+AI: KataGo(GPU)      检测到显卡时自动出现，走 bin\pachi\katago_opencl.exe
+
+强度下拉在三种模式下含义不同：
+  MCTS+RAVE = 模拟次数（4000 / 12000 / 30000 / 60000 / 120000）
+  两个外部引擎 = 每手思考秒数（1 / 3 / 10 / 30 / 60）
+
+【本机检测（自动选引擎）】
+程序启动时（以及切到 KataGo 时）会检测你的显卡，把结果写在信息行，例如：
+  本机检测：显卡 NVIDIA Quadro K2100M ｜ KataGo → GPU 版（katago_opencl.exe）· 网络 xxx
+  本机检测：显卡 NVIDIA Quadro K2100M（没有 GPU 版引擎）｜ KataGo → CPU 版 · 网络 xxx
+  本机检测：显卡 NVIDIA Quadro K2100M（GPU 版无法运行，已回退 CPU 版）｜ 网络 xxx
+
+包里已经带了 KataGo 1.19.0 的 OpenCL 版（katago_opencl.exe + 配套 dll），
+不依赖 CUDA 运行库，NVIDIA / AMD / Intel 显卡都能跑。
+选中 GPU 版后程序会先试跑一次 9 路 2 秒（探针），跑得起来才用，跑不起来自动回退 CPU。
+探针放在后台线程，开机时界面不会卡住；第一次用 GPU 版会做一次 OpenCL 调参
+（几十秒到两三分钟，只发生一次），跑完信息行会刷新成最终结果。
+
+注意：bin\pachi\ 里的 dll 一个都不能删（libssl-3-x64.dll、libcrypto-3-x64.dll、
+msvcp140*.dll、vcruntime140*.dll 等）。缺了它们 katago_opencl.exe 会弹
+「找不到 xxx.dll」直接起不来，程序只能回退 CPU 版，GPU 就用不上了。
+
+想换成 CUDA 版：把 KataGo release 里的 katago.exe 改名成 katago_cuda.exe，
+丢进 bin\pachi\ 即可（需要自己装 CUDA 12.x + cuDNN，显卡计算能力 ≥ 5.0）。
+可用文件名（程序按顺序找第一个）：katago_trt.exe → katago_cuda.exe →
+katago_gpu.exe → katago_opencl.exe。
+
+【网络选择（顶部第二行「网络:」）】
+下拉框里第一项是「自动（按本机性能）」，其余是 bin\pachi\ 里找到的网络。
+自动模式按显卡等级挑一个能带动的最大网络：
+  现代独显（RTX / GTX 16 及以上、RX 5xxx 及以上）→ 最大 300 MB
+  老独显 / 核显（如 Quadro K2100M）      → 最大 24 MB
+也可以手动指定某个网络（选完会在右边提示首次需要 1~4 分钟自动调优）。
+本机实测（Quadro K2100M）：
+  b10c128  11 MB   1 秒/手 ≈ 57 visit   → 自动选它
+  b18c384nbt 93 MB  1 秒/手 ≈ 2~3 visit 太慢 → 自动跳过
+  手动用 b18c384nbt 时强度要选「30 秒」或「60 秒」（30 秒 ≈ 210 visit）。
+19 路 4~5 段是 CPU + 小网络的上限；换现代显卡 + 大网络可上 8~9 段。
+
+【想下 19 路】
+选 KataGo 模式，强度选「强」或「30 秒」。CPU 版每手 3~30 秒，属正常。
+
+【当 GTP 引擎用（配 Sabaki / GoGui 等图形前端）】
+bin\GoGTP.exe 是标准 GTP 引擎，前端里填它的路径即可。
+强度用 level 命令设定，单位是每手模拟次数（100 ~ 4000000，默认 8000），
+例如 level 20000。也可以用 time_settings 控制每手秒数。
+也可以让前端直接调 KataGo：
+  bin\pachi\katago_cpu.exe gtp -config katago.cfg -model g170e-b10c128-*.bin.gz
+
+【要自己编译】
+需要 Delphi 12（Studio 23.0）。进入 src 目录执行 build.bat，
+产物会自动复制到 bin\。注意：编译前先关掉正在运行的 exe，
+否则复制失败会报 *** COPY FAILED ***。
+
+【授权说明】
+src 下的源码（本程序自己的部分）随便用。
+bin\pachi\ 里是别人的开源引擎，转发给别人时请注意：
+  Pachi 12.90   GPL-2.0   https://github.com/pasky/pachi
+  KataGo 1.15 / 1.19   MIT   https://github.com/lightvector/KataGo
+  许可全文见 bin\pachi\LICENSE.TXT、LICENSE_KATAGO.TXT、CREDITS.TXT
+GPL 允许免费转发，但要求保留许可与作者信息、并能获得源码 ——
+附上上面两个网址即可满足。KataGo 的 MIT 只需保留版权声明。
+
+更详细的实现说明、性能数据、设计取舍见 README.md。
