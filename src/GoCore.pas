@@ -1210,22 +1210,32 @@ begin
   Result := Pt(col, FSize - row);
 end;
 
+{ SGF 标准坐标: 字母 A..Z 跳过 I，大小写都认（小写是旧写法） }
 function TBoard.SGFCoord(p: TPoint): string;
+const
+  Cols = 'ABCDEFGHJKLMNOPQRST';
 begin
   if p = PassMove then Exit('');
   if (p < 0) or (p >= MaxPts) then Exit('tt');
-  Result := Chr(Ord('a') + XOf(p)) + Chr(Ord('a') + YOf(p));
+  Result := Cols[1 + XOf(p)] + Cols[1 + YOf(p)];
 end;
 
 function TBoard.SGFToCoord(const s: string): TPoint;
 var
   x, y: Integer;
+  c1, c2: Char;
 begin
   Result := NullMove;
-  if (s = '') or (s = 'tt') then Exit(PassMove);
+  if (s = '') or (s = 'tt') or (s = 'TT') then Exit(PassMove);
   if Length(s) < 2 then Exit;
-  x := Ord(s[1]) - Ord('a');
-  y := Ord(s[2]) - Ord('a');
+  c1 := UpCase(s[1]);
+  c2 := UpCase(s[2]);
+  if (c1 < 'A') or (c1 > 'T') or (c2 < 'A') or (c2 > 'T') then Exit;
+  if (c1 = 'I') or (c2 = 'I') then Exit;        // SGF 坐标不出现 I
+  x := Ord(c1) - Ord('A');
+  y := Ord(c2) - Ord('A');
+  if x > 8 then Dec(x);                            // 跳过 I 之后要回补
+  if y > 8 then Dec(y);
   if (x < 0) or (x >= FSize) or (y < 0) or (y >= FSize) then Exit;
   Result := Pt(x, y);
 end;

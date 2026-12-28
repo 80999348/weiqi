@@ -1403,6 +1403,7 @@ var
   d: TSaveDialog;
   f: TFileStream;
   t: string;
+  bytes: TBytes;
 begin
   d := TSaveDialog.Create(Self);
   try
@@ -1413,7 +1414,9 @@ begin
       t := SaveSGFText;
       f := TFileStream.Create(d.FileName, fmCreate);
       try
-        f.WriteBuffer(t[1], Length(t));
+        // 按字节写（t 是 UnicodeString，直接写 t[1] 会带上高位 0 字节）
+        bytes := TEncoding.UTF8.GetBytes(t);
+        if Length(bytes) > 0 then f.WriteBuffer(bytes[0], Length(bytes));
       finally
         f.Free;
       end;
@@ -1427,7 +1430,8 @@ procedure TGoForm.BtnLoadSGF(Sender: TObject);
 var
   d: TOpenDialog;
   f: TFileStream;
-  t: AnsiString;
+  bytes: TBytes;
+  t: string;
 begin
   d := TOpenDialog.Create(Self);
   try
@@ -1436,12 +1440,14 @@ begin
     begin
       f := TFileStream.Create(d.FileName, fmOpenRead);
       try
-        SetLength(t, f.Size);
-        if f.Size > 0 then f.ReadBuffer(t[1], f.Size);
+        SetLength(bytes, f.Size);
+        if f.Size > 0 then f.ReadBuffer(bytes[0], f.Size);
       finally
         f.Free;
       end;
-      LoadSGFText(string(t));
+      t := TEncoding.UTF8.GetString(bytes);
+      if (Length(t) > 0) and (t[1] = #$FEFF) then Delete(t, 1, 1);
+      LoadSGFText(t);
     end;
   finally
     d.Free;
